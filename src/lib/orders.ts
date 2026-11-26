@@ -82,6 +82,7 @@ export type OrderRecord = {
     remitoNumber: string | null;
     remitidoAtIso: string | null;
     observaciones: string;
+    customerNote?: string;
   };
   dispatchEmail?: {
     status: "sent" | "failed" | "skipped" | "";
@@ -262,6 +263,7 @@ function mapOrder(
       remitoNumber: asString(data?.dispatch?.remitoNumber) || null,
       remitidoAtIso: asString(data?.dispatch?.remitidoAtIso) || null,
       observaciones: asString(data?.dispatch?.observaciones),
+      customerNote: asString(data?.dispatch?.customerNote),
     },
     dispatchEmail: data?.dispatchEmail
       ? {
@@ -450,6 +452,7 @@ export async function dispatchOrder(params: {
   quantities: number[];
   remitoNumber: string;
   observaciones: string;
+  customerNote: string;
   token: string;
 }) {
   const { token, ...body } = params;
@@ -505,6 +508,7 @@ export async function updateOrderWorkflow(params: {
 export async function requestOrderDispatchEmail(params: {
   orderId: string;
   actor: string;
+  customerNote: string;
 }) {
   const db = getDb();
   if (!db) throw new Error("Firebase no está configurado.");
@@ -512,6 +516,7 @@ export async function requestOrderDispatchEmail(params: {
   const nowIso = new Date().toISOString();
   const requestId = `${Date.now()}-${crypto.randomUUID()}`;
   await updateDoc(doc(db, "orders", params.orderId), {
+    "dispatch.customerNote": params.customerNote.trim().slice(0, 1000),
     dispatchEmailRequest: {
       requestId,
       requestedAtIso: nowIso,

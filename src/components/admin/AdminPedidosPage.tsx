@@ -185,6 +185,7 @@ export function AdminPedidosPage() {
   const deferredSearch = useDeferredValue(searchText);
   const [dispatchDrafts, setDispatchDrafts] = useState<Record<string, { remito: string; note: string }>>({});
   const [quantityDrafts, setQuantityDrafts] = useState<Record<string, Record<number, string>>>({});
+  const [customerNoteDrafts, setCustomerNoteDrafts] = useState<Record<string, string>>({});
   const [dispatchError, setDispatchError] = useState("");
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
@@ -424,6 +425,7 @@ export function AdminPedidosPage() {
           quantities,
           remitoNumber: draftValue.remito,
           observaciones: draftValue.note,
+          customerNote: customerNoteDrafts[order.id] ?? order.dispatch.customerNote ?? "",
           token: await user.getIdToken(),
         });
         const confirmedOrder: OrderRecord = {
@@ -468,6 +470,7 @@ export function AdminPedidosPage() {
                   ...entry,
                   status,
                   dispatch: {
+                    ...entry.dispatch,
                     remitoNumber: remitoNumber || null,
                     observaciones: draftValue.note,
                     remitidoAtIso: entry.dispatch.remitidoAtIso,
@@ -509,12 +512,16 @@ export function AdminPedidosPage() {
   async function handleSendDispatchEmail(order: OrderRecord) {
     if (!user || emailingOrderId) return;
     const actorName = adminProfile?.name || user.email || user.uid.replace(/^adminop_/, "");
-    setActionError("");
+    setDispatchError("");
     setEmailingOrderId(order.id);
     try {
-      await requestOrderDispatchEmail({ orderId: order.id, actor: actorName });
+      await requestOrderDispatchEmail({
+        orderId: order.id,
+        actor: actorName,
+        customerNote: customerNoteDrafts[order.id] ?? order.dispatch.customerNote ?? "",
+      });
     } catch (error) {
-      setActionError(String((error as Error)?.message || "No se pudo solicitar el envío del correo."));
+      setDispatchError(String((error as Error)?.message || "No se pudo solicitar el envío del correo."));
     } finally {
       setEmailingOrderId(null);
     }
@@ -977,6 +984,25 @@ export function AdminPedidosPage() {
                         />
                       </label>
                     </div>
+
+                    {selectedOrder.status !== "rejected" ? (
+                      <label className="mt-4 block space-y-2">
+                        <span className="block text-sm font-semibold text-black/65">Nota para el cliente (opcional)</span>
+                        <textarea
+                          className="admin-input text-base"
+                          rows={3}
+                          maxLength={1000}
+                          value={customerNoteDrafts[selectedOrder.id] ?? selectedOrder.dispatch.customerNote ?? ""}
+                          placeholder="Ej. Disculpá, algunos artículos se agotaron. Ajustamos el total de tu pedido."
+                          disabled={savingOrderId === selectedOrder.id || emailingOrderId === selectedOrder.id}
+                          onChange={(event) => {
+                            const value = event.target.value;
+                            setCustomerNoteDrafts((prev) => ({ ...prev, [selectedOrder.id]: value }));
+                          }}
+                        />
+                        <span className="block text-sm text-black/65">Se incluye en el aviso por correo.</span>
+                      </label>
+                    ) : null}
 
                     {selectedOrder.rejection?.reason ? (
                       <div className="admin-rejection-note">
