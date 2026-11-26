@@ -14,6 +14,7 @@ import { AdminAdvertisingPanel } from "@/components/admin/AdminAdvertisingPanel"
 import { generateOrderRemitoPdf } from "@/lib/remitoPdf";
 import {
   buildMetrics,
+  dispatchOrder,
   fetchOrdersPage,
   fetchRecentSearchEvents,
   formatMoney,
@@ -23,6 +24,7 @@ import {
   updateOrderWorkflow,
   requestOrderDispatchEmail,
   type OrderStatus,
+  type OrderItem,
   type OrderRecord,
   type OrdersPage,
   type SearchEvent,
@@ -35,6 +37,18 @@ const STATUS_OPTIONS: Array<{ value: OrderStatus; label: string }> = [
   { value: "delivered", label: "Cobrado" },
   { value: "rejected", label: "Rechazado" },
 ];
+
+function adjustedLineSubtotal(item: OrderItem, units: number) {
+  if (!units) return 0;
+  if (units === item.cantidadUnidades) return item.subtotal;
+  const promo = item.promoCaja;
+  const subtotal = promo && promo.unidadesConPromo > 0 && promo.unidadesPrecioLista > 0
+    ? Math.min(units, promo.unidadesConPromo) * promo.precioUnitarioPromo +
+      Math.max(0, units - promo.unidadesConPromo) * (item.precioUnitarioBase || item.precioLista) *
+      (1 - (item.descuentoCodigoPct || 0) / 100)
+    : item.subtotal * (units / item.cantidadUnidades);
+  return Math.round((subtotal + Number.EPSILON) * 100) / 100;
+}
 
 function statusLabel(status: OrderStatus) {
   return STATUS_OPTIONS.find((option) => option.value === status)?.label || status;
@@ -170,6 +184,8 @@ export function AdminPedidosPage() {
   const [searchText, setSearchText] = useState("");
   const deferredSearch = useDeferredValue(searchText);
   const [dispatchDrafts, setDispatchDrafts] = useState<Record<string, { remito: string; note: string }>>({});
+  const [quantityDrafts, setQuantityDrafts] = useState<Record<string, Record<number, string>>>({});
+  const [dispatchError, setDispatchError] = useState("");
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [actionError, setActionError] = useState("");
@@ -358,6 +374,21 @@ export function AdminPedidosPage() {
         note: selectedOrder.dispatch.observaciones || "",
       }
     : null;
+  const canEditQuantities = selectedOrder?.status === "new" || selectedOrder?.status === "preparing";
+  const lineDrafts = selectedOrder ? quantityDrafts[selectedOrder.id] : undefined;
+  const quantitiesValid = selectedOrder?.items.every((item, index) => {
+    const value = lineDrafts?.[index] ?? String(item.cantidadUnidades);
+    return /^\d+$/.test(value) && Number(value) <= item.cantidadUnidades;
+  });
+  const hasProducts = selectedOrder?.items.some((item, index) =>
+    Number(lineDrafts?.[index] ?? item.cantidadUnidades) > 0);
+  const adjustedTotal = selectedOrder && lineDrafts && quantitiesValid
+    ? selectedOrder.totals.total - selectedOrder.totals.subtotal +
+      selectedOrder.items.reduce((sum, item, index) => {
+        const units = Number(lineDrafts[index] ?? item.cantidadUnidades);
+        return sum + adjustedLineSubtotal(item, units);
+      }, 0)
+    : null;
 
   async function handleAdminSignOut() {
     await signOut();
@@ -377,30 +408,49 @@ export function AdminPedidosPage() {
   }
 
   async function handleStatusChange(order: OrderRecord, status: OrderStatus) {
-    if (!user) return;
+    if (!user || savingOrderId) return;
     const actorName = adminProfile?.name || user.email || user.uid.replace(/^adminop_/, "");
     const draftValue = dispatchDrafts[order.id] || { remito: "", note: "" };
     const nowIso = new Date().toISOString();
     setSavingOrderId(order.id);
     setSavingStatus(status);
+    setDispatchError("");
     try {
-      let remitoNumber = draftValue.remito;
       if (status === "dispatched") {
-        remitoNumber = await generateOrderRemitoPdf({
-          order,
-          actor: user,
+        const quantities = order.items.map((item, index) =>
+          Number(quantityDrafts[order.id]?.[index] ?? item.cantidadUnidades));
+        const { historyEntry, ...confirmed } = await dispatchOrder({
+          orderId: order.id,
+          quantities,
           remitoNumber: draftValue.remito,
+          observaciones: draftValue.note,
+          token: await user.getIdToken(),
         });
-
-        setDispatchDrafts((prev) => ({
-          ...prev,
-          [order.id]: {
-            remito: remitoNumber,
-            note: prev[order.id]?.note || draftValue.note || "",
+        const confirmedOrder: OrderRecord = {
+          ...order,
+          ...confirmed,
+          status,
+          audit: {
+            ...order.audit,
+            updatedAtIso: historyEntry.atIso,
+            lastActionBy: historyEntry.actor,
           },
-        }));
+          history: [...order.history, historyEntry],
+        };
+        setOrders((prev) => prev.map((entry) => entry.id === order.id ? confirmedOrder : entry));
+        try {
+          await generateOrderRemitoPdf({
+            order: confirmedOrder,
+            actor: user,
+            remitoNumber: confirmed.dispatch.remitoNumber || undefined,
+          });
+        } catch {
+          setDispatchError("El pedido se confirmó. Usá Reimprimir remito para volver a generar el PDF.");
+        }
+        return;
       }
 
+      const remitoNumber = draftValue.remito || order.dispatch.remitoNumber || "";
       await updateOrderWorkflow({
         orderId: order.id,
         status,
@@ -420,7 +470,7 @@ export function AdminPedidosPage() {
                   dispatch: {
                     remitoNumber: remitoNumber || null,
                     observaciones: draftValue.note,
-                    remitidoAtIso: status === "dispatched" ? nowIso : entry.dispatch.remitidoAtIso,
+                    remitidoAtIso: entry.dispatch.remitidoAtIso,
                   },
                   audit: {
                     ...entry.audit,
@@ -440,6 +490,8 @@ export function AdminPedidosPage() {
           ),
         );
       });
+    } catch (error) {
+      setDispatchError(error instanceof Error ? error.message : "No se pudo actualizar el pedido.");
     } finally {
       setSavingOrderId(null);
       setSavingStatus(null);
@@ -694,7 +746,10 @@ export function AdminPedidosPage() {
                     <tr
                       key={order.id}
                       className={selectedOrder?.id === order.id ? "is-active" : ""}
-                      onClick={() => setSelectedId(order.id)}
+                      onClick={() => {
+                        setDispatchError("");
+                        setSelectedId(order.id);
+                      }}
                     >
                       <td className="admin-order-row__date" data-label="Fecha">{formatDateTime(orderMoment(order))}</td>
                       <td className="admin-order-row__client" data-label="Cliente">{order.cliente.nombre || "Sin nombre"}</td>
@@ -827,20 +882,44 @@ export function AdminPedidosPage() {
                         </strong>
                       </div>
                     ) : null}
+                    {canEditQuantities ? (
+                      <p className="mt-4 text-sm text-black/65">
+                        Reducí las unidades según el stock disponible. Ingresá 0 para quitar un renglón.
+                      </p>
+                    ) : null}
                     <div className="mt-4 space-y-3">
-                      {selectedOrder.items.map((item) => (
+                      {selectedOrder.items.map((item, index) => (
                         <div
-                          key={`${selectedOrder.id}-${item.codigo}`}
+                          key={`${selectedOrder.id}-${index}`}
                           className="admin-detail-product"
                         >
                           <div className="admin-detail-product__name">
                             <strong>{item.nombre}</strong>
-                            <span>{item.codigo}</span>
+                            <span>{[item.codigo, item.presentacion].filter(Boolean).join(" · ")}</span>
                           </div>
                           <div className="admin-detail-product__facts">
                             <div>
                               <span>Unidades</span>
-                              <strong>{item.cantidadUnidades}</strong>
+                              {canEditQuantities ? (
+                                <input
+                                  className="admin-input max-w-24 text-base"
+                                  type="number"
+                                  inputMode="numeric"
+                                  min={0}
+                                  max={item.cantidadUnidades}
+                                  step={1}
+                                  aria-label={`Unidades de ${item.nombre} (${item.presentacion || item.codigo}), renglón ${index + 1}`}
+                                  value={lineDrafts?.[index] ?? item.cantidadUnidades}
+                                  disabled={Boolean(savingOrderId)}
+                                  onChange={(event) => {
+                                    const value = event.target.value;
+                                    setQuantityDrafts((prev) => ({
+                                      ...prev,
+                                      [selectedOrder.id]: { ...prev[selectedOrder.id], [index]: value },
+                                    }));
+                                  }}
+                                />
+                              ) : <strong>{item.cantidadUnidades}</strong>}
                             </div>
                             <div>
                               <span>Descuento</span>
@@ -848,12 +927,19 @@ export function AdminPedidosPage() {
                             </div>
                             <div>
                               <span>Subtotal</span>
-                              <strong>{formatMoney(item.subtotal)}</strong>
+                              <strong>{formatMoney(canEditQuantities && quantitiesValid
+                                ? adjustedLineSubtotal(item, Number(lineDrafts?.[index] ?? item.cantidadUnidades))
+                                : item.subtotal)}</strong>
                             </div>
                           </div>
                         </div>
                       ))}
                     </div>
+                    {canEditQuantities && adjustedTotal !== null && hasProducts ? (
+                      <p className="mt-3 text-right text-sm" aria-live="polite">
+                        Total ajustado <strong>{formatMoney(adjustedTotal)}</strong>
+                      </p>
+                    ) : null}
 
                     <div className="mt-5 grid gap-3 md:grid-cols-2">
                       <label className="space-y-2">
@@ -920,6 +1006,12 @@ export function AdminPedidosPage() {
                       </div>
                     ) : null}
 
+                    {dispatchError ? <div className="admin-error" role="alert">{dispatchError}</div> : null}
+                    {canEditQuantities && !quantitiesValid ? (
+                      <p className="admin-error">Ingresá cantidades enteras entre 0 y la cantidad pedida.</p>
+                    ) : canEditQuantities && !hasProducts ? (
+                      <p className="admin-error">Dejá al menos un producto o rechazá el pedido.</p>
+                    ) : null}
                     <div className="admin-primary-actions">
                       {selectedOrder.status === "rejected" ? (
                         <div className="admin-actions-closed">Pedido rechazado</div>
@@ -937,7 +1029,7 @@ export function AdminPedidosPage() {
                           type="button"
                           className="btn primary"
                           onClick={() => void handleStatusChange(selectedOrder, "dispatched")}
-                          disabled={savingOrderId === selectedOrder.id}
+                          disabled={Boolean(savingOrderId) || !quantitiesValid || !hasProducts}
                         >
                           {savingOrderId === selectedOrder.id && savingStatus === "dispatched" ? (
                             <span className="inline-flex items-center gap-2">
@@ -945,7 +1037,7 @@ export function AdminPedidosPage() {
                               Generando...
                             </span>
                           ) : (
-                            "Remitar"
+                            "Confirmar e imprimir"
                           )}
                         </button>
                       )}
@@ -977,7 +1069,7 @@ export function AdminPedidosPage() {
                               : "Enviar aviso por email"}
                         </button>
                       ) : null}
-                      {selectedOrder.status !== "rejected" && selectedOrder.status !== "delivered" ? (
+                      {selectedOrder.status === "dispatched" ? (
                         <button
                           type="button"
                           className="btn success"

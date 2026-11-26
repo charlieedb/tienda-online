@@ -445,6 +445,30 @@ export function subscribeOrdersRealtime(
   );
 }
 
+export async function dispatchOrder(params: {
+  orderId: string;
+  quantities: number[];
+  remitoNumber: string;
+  observaciones: string;
+  token: string;
+}) {
+  const { token, ...body } = params;
+  const response = await fetch("https://us-central1-app-presu.cloudfunctions.net/dispatchTiendaOrder", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await response.json().catch(() => null) as (
+    Pick<OrderRecord, "items" | "totals" | "metrics" | "dispatch"> & {
+      ok: boolean;
+      error?: string;
+      historyEntry: OrderRecord["history"][number];
+    }
+  ) | null;
+  if (!response.ok || !data?.ok) throw new Error(data?.error || "No se pudo confirmar el pedido.");
+  return { items: data.items, totals: data.totals, metrics: data.metrics, dispatch: data.dispatch, historyEntry: data.historyEntry };
+}
+
 export async function updateOrderWorkflow(params: {
   orderId: string;
   status: OrderStatus;
