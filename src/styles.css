@@ -209,6 +209,50 @@ img { display: block; max-width: 100%; }
 
 .store-app { min-height: 100dvh; overflow-x: clip; padding-bottom: calc(24px + env(safe-area-inset-bottom)); background: #f7f4ef; }
 .top-shell { position: fixed; z-index: 50; inset: 0 0 auto; background: #c81b16; box-shadow: 0 5px 12px rgba(83,18,15,.2); }
+.store-app.has-christmas-preview:not(.is-business-section) {
+  background-image: url("/fondo-navidad.png");
+  background-size: 440px 310px;
+  background-position: center top;
+}
+.has-christmas-preview > .top-shell::before,
+.has-christmas-preview > .top-shell::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+.has-christmas-preview > .top-shell::before {
+  --garland-width: clamp(155px, 37vw, 480px);
+  inset: 0 0 auto;
+  height: clamp(49px, 8.3vw, 104px);
+  background:
+    url("/guirnalda-navidad.png") center -5px / var(--garland-width) 100% no-repeat,
+    url("/guirnalda-navidad.png") calc(50% - var(--garland-width) + 8px) -2px / var(--garland-width) 100% no-repeat,
+    url("/guirnalda-navidad.png") calc(50% + var(--garland-width) - 8px) -2px / var(--garland-width) 100% no-repeat;
+}
+.has-christmas-preview > .top-shell::after {
+  inset: auto 0 0;
+  height: 8px;
+  background:
+    radial-gradient(circle, #ffe2a2 1px, transparent 2px) center / 34px 8px,
+    radial-gradient(circle, #fff1cb 1px, transparent 2px) calc(50% + 17px) / 34px 8px;
+  opacity: .65;
+}
+.has-christmas-preview > .top-shell > .app-header,
+.has-christmas-preview > .top-shell > .search-dock { background-color: transparent; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .has-christmas-preview > .top-shell::before { animation: christmas-garland-sway 5s ease-in-out infinite alternate; }
+  .has-christmas-preview > .top-shell::after { animation: christmas-lights-twinkle 2.8s ease-in-out infinite alternate; }
+}
+@keyframes christmas-garland-sway {
+  from { transform: translateY(-2px) skewX(-2deg); }
+  to { transform: translateY(2px) skewX(2deg); }
+}
+@keyframes christmas-lights-twinkle {
+  from { opacity: .35; }
+  to { opacity: .85; }
+}
 .app-header { height: calc(66px + env(safe-area-inset-top) + var(--ios-pwa-top-clearance)); padding: calc(env(safe-area-inset-top) + var(--ios-pwa-top-clearance)) var(--gutter) 0; display: grid; grid-template-columns: 96px minmax(0, 1fr) 96px; align-items: center; max-width: 760px; margin: auto; background: #c81b16; }
 .brand-lockup { justify-self: center; width: 126px; height: 50px; display: grid; place-items: center; min-width: 0; padding: 0; border: 0; background: transparent; cursor: pointer; }
 .brand-lockup img { width: 108px; height: 46px; object-fit: contain; object-position: center; }

@@ -48,6 +48,12 @@ const money = new Intl.NumberFormat("es-AR", {
   currency: "ARS",
   maximumFractionDigits: 0,
 });
+const showChristmasPreview = import.meta.env.DEV &&
+  new URLSearchParams(window.location.search).get("navidad") === "1";
+
+const christmasStartsAt = Date.parse("2026-12-17T00:00:00-03:00");
+const christmasEndsAt = Date.parse("2026-12-26T00:00:00-03:00");
+
 const carouselImageCache = new Map<string, HTMLImageElement>();
 
 function isCampaignActive(start: string, end: string) {
@@ -860,6 +866,24 @@ function StoreApp({
   onSessionClosed: () => void;
 }) {
   const { user, signOut } = useAuth();
+  const [christmasActive, setChristmasActive] = useState(() => {
+    const now = Date.now();
+    return now >= christmasStartsAt && now < christmasEndsAt;
+  });
+  useEffect(() => {
+    if (!christmasActive) return;
+    const expire = () => setChristmasActive(false);
+    const timer = window.setTimeout(expire, Math.max(0, christmasEndsAt - Date.now()));
+    const checkExpiration = () => {
+      if (Date.now() >= christmasEndsAt) expire();
+    };
+    document.addEventListener("visibilitychange", checkExpiration);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", checkExpiration);
+    };
+  }, [christmasActive]);
+
   const requestedSearch = new URLSearchParams(window.location.search).get("q")?.trim() ?? "";
   const [tab, setTab] = useState<Tab>(requestedSearch ? "search" : initialTab);
   const [infoPage, setInfoPage] = useState<InfoPage>(initialInfo);
@@ -1436,7 +1460,7 @@ function StoreApp({
   };
 
   return (
-    <div className={`store-app ${tab === "business" ? "is-business-section" : ""}`}>
+    <div className={`store-app${tab === "business" ? " is-business-section" : ""}${showChristmasPreview || christmasActive ? " has-christmas-preview" : ""}`}>
       <div className="top-shell">
         <header className="app-header">
           <div className="app-header__leading">
