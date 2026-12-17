@@ -1462,6 +1462,13 @@ function StoreApp({
   return (
     <div className={`store-app${tab === "business" ? " is-business-section" : ""}${showChristmasPreview || christmasActive ? " has-christmas-preview" : ""}`}>
       <div className="top-shell">
+        {(showChristmasPreview || christmasActive) && (
+          <div className="christmas-edge" aria-hidden="true">
+            {Array.from({ length: 6 }, (_, index) => (
+              <span className="christmas-edge__swag" key={index} />
+            ))}
+          </div>
+        )}
         <header className="app-header">
           <div className="app-header__leading">
             <button type="button" className={`menu-button ${menuOpen ? "is-active" : ""}`} onClick={() => setMenuOpen((open) => !open)} aria-label="Abrir menú" aria-expanded={menuOpen}><Icon name="menu" /><span className="header-action-label">Menú</span></button>
@@ -1479,6 +1486,7 @@ function StoreApp({
               width="776"
               height="329"
             />
+            {(showChristmasPreview || christmasActive) && <span className="brand-lockup__hat" aria-hidden="true" />}
           </button>
           <div className="app-header__actions">
             <a
