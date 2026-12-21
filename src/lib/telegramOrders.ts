@@ -42,9 +42,9 @@ export type TelegramOrderPayload = {
     timeRange: string;
   };
   payment?: {
-    method: "cash" | "transfer";
+    method: "cash" | "transfer" | "pickup";
     label: string;
-    timing: "on_delivery";
+    timing: "on_delivery" | "on_pickup";
     note: string;
   } | null;
   items: TelegramOrderItem[];

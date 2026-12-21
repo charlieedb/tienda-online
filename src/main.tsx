@@ -10,7 +10,9 @@ import { ConsentPreferences } from "./components/ConsentPreferences";
 const isAdminPedidosRoute =
   window.location.pathname.replace(/\/+$/, "") === "/admin/pedidos";
 
-if (!isAdminPedidosRoute) {
+const isCheckoutPreview = import.meta.env.DEV && window.location.pathname === "/vista-previa-pago";
+
+if (!isAdminPedidosRoute && !isCheckoutPreview) {
   initAnalytics();
   trackPageView(`${window.location.pathname}${window.location.search}`);
   window.addEventListener("joma:consent-updated", () => trackPageView(`${window.location.pathname}${window.location.search}`), { once: true });
@@ -25,11 +27,15 @@ if (isAdminPedidosRoute) {
   await import("./admin-desktop.css");
 }
 
+const CheckoutPaymentPreview = isCheckoutPreview
+  ? (await import("./components/CheckoutPaymentPreview")).CheckoutPaymentPreview
+  : null;
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <AuthProvider>
+    {CheckoutPaymentPreview ? <CheckoutPaymentPreview/> : <AuthProvider>
       {isAdminPedidosRoute ? <AdminPedidosPage /> : <App />}
       {!isAdminPedidosRoute ? <ConsentPreferences /> : null}
-    </AuthProvider>
+    </AuthProvider>}
   </StrictMode>,
 );

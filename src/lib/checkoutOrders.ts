@@ -4,6 +4,7 @@ import type { User } from "firebase/auth";
 import { getCartPricingMap, type CartItem, useCartStore } from "@/store/cart";
 import type { Product } from "@/lib/products";
 import type { TelegramOrderPayload } from "@/lib/telegramOrders";
+import { CHECKOUT_PAYMENTS, type PaymentMethod } from "@/lib/checkoutPayment";
 import type { DeliverySelection } from "@/lib/deliverySchedule";
 import { calculateDiscount, type AppliedDiscountCode } from "@/lib/discountCodes";
 import { clearDailyOfferUsageCache, getDailyOfferUsage } from "@/lib/offerUsage";
@@ -68,7 +69,7 @@ export async function submitCheckoutOrder(params: {
   productsById: Map<string, Product>;
   requestId: string;
   delivery: DeliverySelection;
-  paymentMethod?: "cash" | "transfer";
+  paymentMethod?: PaymentMethod;
   checkoutSettings?: CheckoutSettingsConfig;
   discountCode?: AppliedDiscountCode | null;
   onProgress?: (progress: number, label: string) => void;
@@ -168,8 +169,9 @@ export async function submitCheckoutOrder(params: {
     { totalItems: 0, totalUnits: 0, totalBoxes: 0, subtotal: 0, discountTotal: 0 },
   );
   const minimumOrder = Math.max(0, Number(params.checkoutSettings?.minimumOrder ?? 10_000));
-  const shippingCost = Math.max(0, Number(params.checkoutSettings?.shippingCost ?? 500));
-  const freeShipping = params.checkoutSettings?.freeShipping !== false;
+  const isPickup = params.paymentMethod === "pickup";
+  const shippingCost = isPickup ? 0 : Math.max(0, Number(params.checkoutSettings?.shippingCost ?? 500));
+  const freeShipping = isPickup || params.checkoutSettings?.freeShipping !== false;
   const shippingCharge = freeShipping ? 0 : shippingCost;
   if (metrics.subtotal < minimumOrder) {
     throw new Error(`El mínimo de compra es de ${new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(minimumOrder)}.`);
@@ -203,9 +205,7 @@ export async function submitCheckoutOrder(params: {
     },
     payment: params.paymentMethod ? {
       method: params.paymentMethod,
-      label: params.paymentMethod === "cash" ? "Efectivo" : "Transferencia",
-      timing: "on_delivery" as const,
-      note: "Abonará al momento de recibir la mercadería.",
+      ...CHECKOUT_PAYMENTS[params.paymentMethod],
     } : null,
     shipping: {
       referenceCost: shippingCost,
