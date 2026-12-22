@@ -1,6 +1,18 @@
 {
   "versiones": [
     {
+      "version": "0.0.582",
+      "publicadoEn": "2026-12-22",
+      "cambios": [
+        {
+          "texto": "La guía para salir del navegador de Instagram muestra los pasos y un único botón Entendido.",
+          "audiencias": [
+            "todos"
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.0.581",
       "publicadoEn": "2026-12-22",
       "cambios": [

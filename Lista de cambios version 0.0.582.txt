@@ -1,0 +1,3 @@
+Beta 0.0.582
+
+1. Se simplificó la guía para abrir la tienda en el navegador externo: muestra los pasos y se cierra con Entendido.
