@@ -1,0 +1,4 @@
+Beta 0.0.580
+
+1. Nuevo botón para continuar en Chrome o Safari al entrar desde Instagram o Facebook.
+2. La guía de instalación se abre al continuar en el navegador. Si no se permite la apertura, siguen disponibles las instrucciones y la copia del enlace.

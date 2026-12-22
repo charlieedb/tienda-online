@@ -1,0 +1,4 @@
+Beta 0.0.579
+
+1. La guía de instalación reconoce cuando entrás desde Instagram o Facebook y explica cómo abrir la tienda en Chrome o Safari.
+2. Podés copiar el enlace de la tienda para continuar en tu navegador y agregar JOMA a la pantalla de inicio.

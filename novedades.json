@@ -1,12 +1,38 @@
 {
   "versiones": [
     {
+      "version": "0.0.580",
+      "publicadoEn": "2026-12-22",
+      "cambios": [
+        {
+          "texto": "Al entrar desde Instagram o Facebook, podés intentar continuar en Chrome o Safari con un toque y seguir allí la guía de instalación de JOMA.",
+          "audiencias": [
+            "todos"
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.0.579",
+      "publicadoEn": "2026-12-22",
+      "cambios": [
+        {
+          "texto": "Si entrás desde Instagram o Facebook, la guía de instalación te explica cómo abrir la tienda en tu navegador y te permite copiar el enlace para continuar.",
+          "audiencias": [
+            "todos"
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.0.578",
       "publicadoEn": "2026-12-22",
       "cambios": [
         {
           "texto": "Podés ajustar pedidos ya remitidos, imprimir el remito actualizado y avisar los cambios al cliente con una nota.",
-          "audiencias": ["admin"]
+          "audiencias": [
+            "admin"
+          ]
         }
       ]
     }
