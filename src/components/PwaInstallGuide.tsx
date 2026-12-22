@@ -27,7 +27,7 @@ export function PwaInstallGuide() {
   const preview = new URLSearchParams(window.location.search).get("previewInstallIos") === "1";
   const embeddedBrowser = getEmbeddedBrowser();
   const requestedGuide = new URLSearchParams(window.location.search).get("installGuide") === "1";
-  const [open, setOpen] = useState(() => Boolean(embeddedBrowser || requestedGuide));
+  const [open, setOpen] = useState(() => Boolean((preview && embeddedBrowser) || requestedGuide));
   const [installed, setInstalled] = useState(isStandalone);
   const [dismissed, setDismissed] = useState(() => !preview && !embeddedBrowser && !requestedGuide && window.sessionStorage.getItem("joma.installGuideDismissed") === "1");
   const [pushState, setPushState] = useState<"idle" | "loading" | "enabled" | "blocked">(() => notificationPermission() === "granted" ? "enabled" : notificationPermission() === "denied" ? "blocked" : "idle");

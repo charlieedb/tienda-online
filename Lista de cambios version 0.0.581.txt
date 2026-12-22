@@ -1,0 +1,4 @@
+Beta 0.0.581
+
+1. Al abrir la guía de instalación dentro de Instagram o Facebook, se muestran los pasos para elegir Abrir en navegador externo desde su menú.
+2. En Safari o Chrome se conserva la guía normal de instalación.

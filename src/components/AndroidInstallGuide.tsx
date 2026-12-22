@@ -26,7 +26,7 @@ export function AndroidInstallGuide() {
   const [promptEvent, setPromptEvent] = useState<InstallPromptEvent | null>(null);
   const embeddedBrowser = getEmbeddedBrowser();
   const requestedGuide = new URLSearchParams(window.location.search).get("installGuide") === "1";
-  const [open, setOpen] = useState(() => Boolean(embeddedBrowser || requestedGuide));
+  const [open, setOpen] = useState(() => Boolean((preview && embeddedBrowser) || requestedGuide));
   const [installed, setInstalled] = useState(isStandalone);
   const [dismissed, setDismissed] = useState(() => !preview && !embeddedBrowser && !requestedGuide && window.localStorage.getItem("joma.androidInstallGuideDismissed") === "1");
   const [installing, setInstalling] = useState(false);

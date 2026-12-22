@@ -1,6 +1,18 @@
 {
   "versiones": [
     {
+      "version": "0.0.581",
+      "publicadoEn": "2026-12-22",
+      "cambios": [
+        {
+          "texto": "La guía de instalación muestra primero cómo salir de Instagram o Facebook desde su menú. En Safari o Chrome encontrás la guía habitual para instalar JOMA.",
+          "audiencias": [
+            "todos"
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.0.580",
       "publicadoEn": "2026-12-22",
       "cambios": [

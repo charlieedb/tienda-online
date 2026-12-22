@@ -1753,6 +1753,4 @@ body:has(input:focus, textarea:focus, select:focus) .mini-cart { opacity: 0; poi
 
 .external-install-link { margin: 10px 0 0; color: #526472; font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; user-select: all; }
 
-.external-install-caption { color: #526472; font-size: 12px; line-height: 1.45; margin: 10px 0 16px; }
-.external-install-details summary { padding: 12px 0; color: #315873; font-size: 14px; font-weight: 700; cursor: pointer; }
 .external-install-copy { width: 100%; min-height: 46px; margin-top: 12px; border: 1px solid #bacbd6; border-radius: 12px; background: #fff; color: #315873; font: inherit; font-weight: 750; cursor: pointer; }
