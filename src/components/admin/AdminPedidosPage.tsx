@@ -175,6 +175,8 @@ export function AdminPedidosPage() {
   const [savingOrderId, setSavingOrderId] = useState<string | null>(null);
   const [savingStatus, setSavingStatus] = useState<OrderStatus | null>(null);
   const [emailingOrderId, setEmailingOrderId] = useState<string | null>(null);
+  const [editingDispatchedId, setEditingDispatchedId] = useState<string | null>(null);
+  const [editingUpdatedAtIso, setEditingUpdatedAtIso] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [authError, setAuthError] = useState("");
   const [authAction, setAuthAction] = useState<"login" | null>(null);
@@ -375,7 +377,7 @@ export function AdminPedidosPage() {
         note: selectedOrder.dispatch.observaciones || "",
       }
     : null;
-  const canEditQuantities = selectedOrder?.status === "new" || selectedOrder?.status === "preparing";
+  const canEditQuantities = selectedOrder?.status === "new" || selectedOrder?.status === "preparing" || (selectedOrder?.status === "dispatched" && editingDispatchedId === selectedOrder.id);
   const lineDrafts = selectedOrder ? quantityDrafts[selectedOrder.id] : undefined;
   const quantitiesValid = selectedOrder?.items.every((item, index) => {
     const value = lineDrafts?.[index] ?? String(item.cantidadUnidades);
@@ -411,7 +413,7 @@ export function AdminPedidosPage() {
   async function handleStatusChange(order: OrderRecord, status: OrderStatus) {
     if (!user || savingOrderId) return;
     const actorName = adminProfile?.name || user.email || user.uid.replace(/^adminop_/, "");
-    const draftValue = dispatchDrafts[order.id] || { remito: "", note: "" };
+    const draftValue = dispatchDrafts[order.id] || { remito: order.dispatch.remitoNumber || "", note: order.dispatch.observaciones || "" };
     const nowIso = new Date().toISOString();
     setSavingOrderId(order.id);
     setSavingStatus(status);
@@ -423,6 +425,9 @@ export function AdminPedidosPage() {
         const { historyEntry, ...confirmed } = await dispatchOrder({
           orderId: order.id,
           quantities,
+          revision: order.status === "dispatched",
+          expectedUpdatedAtIso: editingUpdatedAtIso,
+          expectedItems: order.items.map((item) => ({ codigo: item.codigo, cantidadUnidades: item.cantidadUnidades })),
           remitoNumber: draftValue.remito,
           observaciones: draftValue.note,
           customerNote: customerNoteDrafts[order.id] ?? order.dispatch.customerNote ?? "",
@@ -431,6 +436,7 @@ export function AdminPedidosPage() {
         const confirmedOrder: OrderRecord = {
           ...order,
           ...confirmed,
+          ...(order.status === "dispatched" ? { dispatchEmail: { status: "pending", recipient: "", sentAtIso: "", error: "", reason: "" } } : {}),
           status,
           audit: {
             ...order.audit,
@@ -440,6 +446,8 @@ export function AdminPedidosPage() {
           history: [...order.history, historyEntry],
         };
         setOrders((prev) => prev.map((entry) => entry.id === order.id ? confirmedOrder : entry));
+        setEditingDispatchedId(null);
+        setQuantityDrafts((prev) => { const next = { ...prev }; delete next[order.id]; return next; });
         try {
           await generateOrderRemitoPdf({
             order: confirmedOrder,
@@ -519,6 +527,7 @@ export function AdminPedidosPage() {
         orderId: order.id,
         actor: actorName,
         customerNote: customerNoteDrafts[order.id] ?? order.dispatch.customerNote ?? "",
+        revised: order.dispatch.revised,
       });
     } catch (error) {
       setDispatchError(String((error as Error)?.message || "No se pudo solicitar el envío del correo."));
@@ -954,12 +963,13 @@ export function AdminPedidosPage() {
                         <input
                           className="admin-input"
                           value={draft?.remito || ""}
+                          disabled={editingDispatchedId === selectedOrder.id}
                           onChange={(event) =>
                             setDispatchDrafts((prev) => ({
                               ...prev,
                               [selectedOrder.id]: {
                                 remito: event.target.value,
-                                note: prev[selectedOrder.id]?.note || "",
+                                note: prev[selectedOrder.id]?.note ?? selectedOrder.dispatch.observaciones ?? "",
                               },
                             }))
                           }
@@ -975,7 +985,7 @@ export function AdminPedidosPage() {
                             setDispatchDrafts((prev) => ({
                               ...prev,
                               [selectedOrder.id]: {
-                                remito: prev[selectedOrder.id]?.remito || "",
+                                remito: prev[selectedOrder.id]?.remito ?? selectedOrder.dispatch.remitoNumber ?? "",
                                 note: event.target.value,
                               },
                             }))
@@ -1000,7 +1010,7 @@ export function AdminPedidosPage() {
                             setCustomerNoteDrafts((prev) => ({ ...prev, [selectedOrder.id]: value }));
                           }}
                         />
-                        <span className="block text-sm text-black/65">Se incluye en el aviso por correo.</span>
+                        <span className="block text-sm text-black/65">{editingDispatchedId === selectedOrder.id ? "Al confirmar los cambios se enviará esta nota y el pedido actualizado por correo." : "Se incluye en el aviso por correo."}</span>
                       </label>
                     ) : null}
 
@@ -1018,14 +1028,18 @@ export function AdminPedidosPage() {
                         role="status"
                       >
                         <strong>
-                          {selectedOrder.dispatchEmail.status === "sent"
-                            ? "Correo de preparación enviado"
+                          {selectedOrder.dispatchEmail.status === "pending"
+                            ? "Enviando aviso al cliente"
+                            : selectedOrder.dispatchEmail.status === "sent"
+                            ? "Correo enviado"
                             : selectedOrder.dispatchEmail.status === "skipped"
                               ? "Correo de preparación omitido"
                               : "No se pudo enviar el correo de preparación"}
                         </strong>
                         <span>
-                          {selectedOrder.dispatchEmail.status === "sent"
+                          {selectedOrder.dispatchEmail.status === "pending"
+                            ? "El correo actualizado está pendiente de envío."
+                            : selectedOrder.dispatchEmail.status === "sent"
                             ? `Enviado a ${selectedOrder.dispatchEmail.recipient}.`
                             : selectedOrder.dispatchEmail.reason || selectedOrder.dispatchEmail.error || "Revisá la configuración del servicio de correo."}
                         </span>
@@ -1041,6 +1055,11 @@ export function AdminPedidosPage() {
                     <div className="admin-primary-actions">
                       {selectedOrder.status === "rejected" ? (
                         <div className="admin-actions-closed">Pedido rechazado</div>
+                      ) : selectedOrder.status === "dispatched" && editingDispatchedId === selectedOrder.id ? (
+                        <>
+                          <button type="button" className="btn success" disabled={Boolean(savingOrderId) || !quantitiesValid || !hasProducts} onClick={() => void handleStatusChange(selectedOrder, "dispatched")}>{savingOrderId === selectedOrder.id ? "Confirmando..." : "Confirmar cambios e imprimir"}</button>
+                          <button type="button" className="btn ghost" disabled={Boolean(savingOrderId)} onClick={() => { setEditingDispatchedId(null); setQuantityDrafts((prev) => { const next = { ...prev }; delete next[selectedOrder.id]; return next; }); }}>Cancelar edición</button>
+                        </>
                       ) : selectedOrder.status === "dispatched" || selectedOrder.status === "delivered" ? (
                         <button
                           type="button"
@@ -1067,6 +1086,9 @@ export function AdminPedidosPage() {
                           )}
                         </button>
                       )}
+                      {selectedOrder.status === "dispatched" && editingDispatchedId !== selectedOrder.id ? (
+                        <button type="button" className="btn ghost" disabled={Boolean(savingOrderId)} onClick={() => { setEditingDispatchedId(selectedOrder.id); setEditingUpdatedAtIso(selectedOrder.audit.updatedAtIso || ""); }}>Editar pedido</button>
+                      ) : null}
                       {selectedOrder.status !== "rejected" ? (
                         <button
                           type="button"
@@ -1086,7 +1108,7 @@ export function AdminPedidosPage() {
                           type="button"
                           className="btn ghost"
                           onClick={() => void handleSendDispatchEmail(selectedOrder)}
-                          disabled={emailingOrderId === selectedOrder.id || savingOrderId === selectedOrder.id}
+                          disabled={emailingOrderId === selectedOrder.id || savingOrderId === selectedOrder.id || editingDispatchedId === selectedOrder.id}
                         >
                           {emailingOrderId === selectedOrder.id
                             ? "Solicitando envío..."

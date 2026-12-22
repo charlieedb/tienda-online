@@ -83,9 +83,10 @@ export type OrderRecord = {
     remitidoAtIso: string | null;
     observaciones: string;
     customerNote?: string;
+    revised?: boolean;
   };
   dispatchEmail?: {
-    status: "sent" | "failed" | "skipped" | "";
+    status: "sent" | "failed" | "skipped" | "pending" | "";
     recipient: string;
     sentAtIso: string;
     error: string;
@@ -264,12 +265,13 @@ function mapOrder(
       remitidoAtIso: asString(data?.dispatch?.remitidoAtIso) || null,
       observaciones: asString(data?.dispatch?.observaciones),
       customerNote: asString(data?.dispatch?.customerNote),
+      revised: data?.dispatch?.revised === true,
     },
     dispatchEmail: data?.dispatchEmail
       ? {
-          status: (["sent", "failed", "skipped"].includes(asString(data.dispatchEmail.status))
+          status: (["sent", "failed", "skipped", "pending"].includes(asString(data.dispatchEmail.status))
             ? asString(data.dispatchEmail.status)
-            : "") as "sent" | "failed" | "skipped" | "",
+            : "") as "sent" | "failed" | "skipped" | "pending" | "",
           recipient: asString(data.dispatchEmail.recipient),
           sentAtIso: asString(data.dispatchEmail.sentAtIso),
           error: asString(data.dispatchEmail.error),
@@ -450,6 +452,9 @@ export function subscribeOrdersRealtime(
 export async function dispatchOrder(params: {
   orderId: string;
   quantities: number[];
+  revision?: boolean;
+  expectedUpdatedAtIso?: string;
+  expectedItems?: { codigo: string; cantidadUnidades: number }[];
   remitoNumber: string;
   observaciones: string;
   customerNote: string;
@@ -509,6 +514,7 @@ export async function requestOrderDispatchEmail(params: {
   orderId: string;
   actor: string;
   customerNote: string;
+  revised?: boolean;
 }) {
   const db = getDb();
   if (!db) throw new Error("Firebase no está configurado.");
@@ -519,6 +525,7 @@ export async function requestOrderDispatchEmail(params: {
     "dispatch.customerNote": params.customerNote.trim().slice(0, 1000),
     dispatchEmailRequest: {
       requestId,
+      ...(params.revised ? { kind: "revision" } : {}),
       requestedAtIso: nowIso,
       requestedAt: Timestamp.now(),
       requestedBy: params.actor,

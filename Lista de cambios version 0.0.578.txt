@@ -1,0 +1,4 @@
+Beta 0.0.578
+
+1. Podés reducir cantidades o quitar productos de los pedidos ya remitidos y volver a confirmarlos.
+2. Al confirmar los cambios, se genera el remito actualizado y se avisa al cliente por correo con la nota que escribas.
