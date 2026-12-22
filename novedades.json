@@ -1,6 +1,18 @@
 {
   "versiones": [
     {
+      "version": "0.0.583",
+      "publicadoEn": "2026-12-22",
+      "cambios": [
+        {
+          "texto": "Los productos con oferta por caja muestran Caja seleccionada al abrirlos, para que veas el precio promocional de inmediato. Podés cambiar a Unidad cuando quieras.",
+          "audiencias": [
+            "todos"
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.0.582",
       "publicadoEn": "2026-12-22",
       "cambios": [

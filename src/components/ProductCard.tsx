@@ -120,7 +120,7 @@ function ProductImage({ product, eager, linkToDetail, preferHighQuality, offerEx
 function ProductCardInner({ product, eager = false, linkImageToDetail = true, detailCompact = false, onPriceChange }: { product: Product; eager?: boolean; linkImageToDetail?: boolean; detailCompact?: boolean; onPriceChange?: (price: number) => void }) {
   const cardRef = useRef<HTMLElement>(null);
   const reduceMotion = useReducedMotion();
-  const [variant, setVariant] = useState<"unit" | "pack">("unit");
+  const [variant, setVariant] = useState<"unit" | "pack">(() => product.offer && product.offerCondition === "pack" && product.pack ? "pack" : "unit");
   const items = useCartStore((state) => state.items);
   const usedOfferUnits = useCartStore((state) => Math.max(0, Math.trunc(Number(state.dailyOfferUsage[product.id] ?? state.dailyOfferUsage[product.id.toUpperCase()]) || 0)));
   const addItem = useCartStore((state) => state.addItem);

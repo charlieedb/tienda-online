@@ -1,0 +1,4 @@
+Beta 0.0.583
+
+1. Los productos con oferta por caja comienzan con Caja seleccionada para mostrar la promoción de inmediato.
+2. Las ofertas unitarias y los productos sin oferta por caja siguen comenzando en Unidad. Podés cambiar la presentación en cualquier momento.
